@@ -2,17 +2,17 @@
 
 A serverless invoice management application built on Amazon Web Services (AWS) using Python, AWS Lambda, API Gateway, DynamoDB, and Amazon S3.
 
-This project demonstrates practical cloud development, Infrastructure as Code (IaC) with Terraform, serverless application deployment, document storage, IAM security configuration, and application monitoring.
+This project demonstrates practical cloud development, Infrastructure as Code (IaC) with Terraform, serverless application deployment, document storage, IAM security configuration, application monitoring, and operational troubleshooting.
 
-- **Project status:** Deployed and tested
-- **Cloud provider:** Amazon Web Services (AWS)
-- **AWS region:** `us-east-1`
+**Project status:** Deployed, tested, and monitoring configured  
+**Cloud provider:** Amazon Web Services (AWS)  
+**AWS region:** `us-east-1`
 
 ## Live Demo
 
 [Open Cloud Invoice Manager](http://cloud-invoice-manager-dev-website-881490105230.s3-website-us-east-1.amazonaws.com)
 
-> **Demo notice:** The application is hosted using an Amazon S3 static website endpoint, which uses HTTP. It is intended for demonstration purposes and does not include user authentication. Use fictional invoice information only.
+**Demo notice:** The application is hosted using an Amazon S3 static website endpoint, which uses HTTP. It is intended for demonstration purposes and does not include user authentication. Use fictional invoice information only.
 
 ## Project Overview
 
@@ -29,12 +29,17 @@ Invoice metadata is stored in Amazon DynamoDB, while supporting documents are st
 
 The Python backend runs on AWS Lambda and is exposed through Amazon API Gateway. Terraform is used to provision and manage the cloud infrastructure.
 
-The project demonstrates how multiple AWS services can work together to deliver a practical serverless application.
+Amazon CloudWatch provides visibility into Lambda execution logs and operational metrics. A CloudWatch metric alarm monitors Lambda errors and helps identify potential application issues.
+
+The project demonstrates how multiple AWS services can work together to deliver, deploy, test, and monitor a practical serverless application.
 
 ## Architecture
 
+### Cloud Invoice Manager Architecture
+
 ![Cloud Invoice Manager Architecture](architecture/cloud-invoice-architecture.png)
 
+The architecture includes the application services and the monitoring components used to observe Lambda execution.
 
 ### How It Works
 
@@ -46,12 +51,12 @@ The project demonstrates how multiple AWS services can work together to deliver 
 6. The frontend uses the pre-signed URL to upload the document directly to the separate private S3 bucket.
 7. The frontend submits the invoice details and document information to the backend, where Lambda stores the invoice metadata in DynamoDB.
 8. For document downloads, Lambda generates temporary pre-signed URLs that allow the frontend to retrieve documents from S3.
-9. Amazon CloudWatch collects Lambda execution logs for monitoring and troubleshooting.
+9. Amazon CloudWatch Logs collects Lambda execution logs for monitoring and troubleshooting.
+10. Amazon CloudWatch Metrics tracks Lambda invocations, errors, execution duration, throttles, and concurrent executions.
+11. A CloudWatch metric alarm monitors the Lambda Errors metric and changes state when the configured error threshold is reached.
+12. Terraform is used to provision and manage the AWS infrastructure, including the CloudWatch monitoring alarm.
 
-Terraform is used to provision and manage the AWS infrastructure.
-
-
-### AWS Services Used
+## AWS Services Used
 
 | Service | Purpose |
 |---|---|
@@ -60,7 +65,9 @@ Terraform is used to provision and manage the AWS infrastructure.
 | Amazon API Gateway | Exposes HTTP endpoints for frontend-to-backend communication |
 | Amazon DynamoDB | Stores invoice metadata |
 | AWS IAM | Controls permissions for Lambda access to AWS resources |
-| Amazon CloudWatch | Collects application execution logs |
+| Amazon CloudWatch Logs | Collects Lambda execution logs |
+| Amazon CloudWatch Metrics | Tracks Lambda operational metrics |
+| Amazon CloudWatch Alarms | Monitors Lambda errors and evaluates configured thresholds |
 | Terraform | Provisions and manages AWS infrastructure |
 
 ## Application Features
@@ -76,28 +83,35 @@ Terraform is used to provision and manage the AWS infrastructure.
 
 ## Technology Stack
 
-**Frontend**
+### Frontend
+
 - HTML
 - CSS
 - JavaScript
 
-**Backend**
+### Backend
+
 - Python 3.12
 - AWS Lambda
 - Boto3
 
-**Cloud Infrastructure**
+### Cloud Infrastructure
+
 - Amazon API Gateway HTTP API
 - Amazon DynamoDB
 - Amazon S3
 - AWS IAM
-- Amazon CloudWatch
+- Amazon CloudWatch Logs
+- Amazon CloudWatch Metrics
+- Amazon CloudWatch Alarms
 
-**Infrastructure as Code**
+### Infrastructure as Code
+
 - Terraform
 
-**Testing and Development**
-- Python `unittest`
+### Testing and Development
+
+- Python unittest
 - Node.js syntax checking
 - AWS CLI
 - Visual Studio Code
@@ -105,6 +119,7 @@ Terraform is used to provision and manage the AWS infrastructure.
 
 ## Project Structure
 
+```text
 cloud-invoice-manager/
 ├── .vscode/
 │   └── settings.json
@@ -113,7 +128,7 @@ cloud-invoice-manager/
 ├── backend/
 │   └── lambda/
 │       └── handler.py
-├── demo/                         # Reserved for the project demonstration video
+├── demo/
 ├── docs/
 │   ├── screenshots/
 │   ├── architecture-decisions.md
@@ -131,6 +146,7 @@ cloud-invoice-manager/
 │   ├── frontend.tf
 │   ├── iam.tf
 │   ├── lambda.tf
+│   ├── monitoring.tf
 │   ├── outputs.tf
 │   ├── providers.tf
 │   ├── s3.tf
@@ -139,8 +155,9 @@ cloud-invoice-manager/
 │   └── test_handler.py
 ├── .gitignore
 └── README.md
+```
 
-The tree shows the main tracked project files. The `demo/` directory is included without assuming the names or contents of its individual files.
+The tree shows the main project files. The `demo/` directory is reserved for the project demonstration video.
 
 ## API Endpoints
 
@@ -225,7 +242,7 @@ terraform output
 
 The outputs include the API endpoint, website endpoint, Lambda function name, DynamoDB table name, and S3 bucket names.
 
-> **Important:** AWS services may incur charges. Review current AWS pricing and monitor your account usage. When the demonstration is complete, review the Terraform destroy plan and remove resources you no longer need.
+**Important:** AWS services may incur charges. Review current AWS pricing and monitor your account usage. When the demonstration is complete, review the Terraform destroy plan and remove resources you no longer need.
 
 ## Testing and Validation
 
@@ -233,7 +250,7 @@ The application was tested locally and against the deployed AWS environment.
 
 ### Automated Tests
 
-The backend test suite currently contains **21 automated unit tests**, covering invoice operations, input validation, error handling, and application logic.
+The backend test suite contains 21 automated unit tests, covering invoice operations, input validation, error handling, and application logic.
 
 The tests include:
 
@@ -247,7 +264,7 @@ The tests include:
 
 Run the tests from the project root:
 
-
+```bash
 python -m unittest discover -s tests -v
 ```
 
@@ -265,7 +282,6 @@ JavaScript frontend syntax:
 node --check frontend/app.js
 ```
 
-
 ### Live AWS Testing
 
 The deployed application was tested for:
@@ -282,6 +298,87 @@ The deployed application was tested for:
 - Lambda execution and CloudWatch logging.
 
 The application successfully completed the tested invoice-management workflows.
+
+## Monitoring and Observability
+
+Amazon CloudWatch was configured to provide operational visibility into the deployed Lambda function.
+
+### CloudWatch Logs
+
+The Lambda function sends execution logs to:
+
+```text
+/aws/lambda/cloud-invoice-manager-dev-api
+```
+
+The log group is configured with a 14-day retention period.
+
+The logs were inspected to review Lambda execution activity, including:
+
+- Invocation start and completion records.
+- Execution duration.
+- Billed duration.
+- Configured memory allocation.
+- Maximum memory used.
+
+No errors or Python tracebacks were visible in the inspected log entries.
+
+### CloudWatch Metrics
+
+The following Lambda metrics were reviewed:
+
+| Metric | Statistic | Purpose |
+|---|---|---|
+| Invocations | Sum | Measures the total number of function invocations |
+| Errors | Sum | Measures the number of failed invocations |
+| Throttles | Sum | Tracks requests rejected because of concurrency limits |
+| Duration | Average and Maximum | Measures Lambda execution time |
+| ConcurrentExecutions | Maximum | Shows the highest number of simultaneous executions |
+
+### Observed Monitoring Results
+
+During the December 3, 2026 test activity, the following results were observed:
+
+| Metric | Observed result |
+|---|---|
+| Invocations | 17 across two five-minute periods |
+| Errors | 0 across the two reported periods |
+| Throttles | 0 across the three reported periods |
+| Average duration | Approximately 46.99–53.19 milliseconds |
+| Maximum duration | Approximately 137.3–301.38 milliseconds |
+| Maximum memory used | 96 MB out of 256 MB allocated |
+
+These results reflect the test workload and the specific metric periods inspected. They should not be interpreted as performance benchmarks under production traffic.
+
+### CloudWatch Error Alarm
+
+A CloudWatch metric alarm was implemented using Terraform in:
+
+```text
+infrastructure/monitoring.tf
+```
+
+Alarm configuration:
+
+| Setting | Value |
+|---|---|
+| Alarm name | `cloud-invoice-manager-dev-api-errors` |
+| Monitored function | `cloud-invoice-manager-dev-api` |
+| Namespace | `AWS/Lambda` |
+| Metric | `Errors` |
+| Statistic | `Sum` |
+| Threshold | 1 |
+| Evaluation period | 300 seconds |
+| Evaluation periods | 1 |
+| Missing data treatment | `notBreaching` |
+
+The alarm is configured to enter the `ALARM` state when one or more Lambda errors are recorded during a five-minute evaluation period.
+
+The alarm was successfully created through Terraform. CloudWatch subsequently transitioned its state from `INSUFFICIENT_DATA` to `OK`.
+
+This verified that the alarm was created and successfully evaluated the monitored metric without detecting a threshold breach during that evaluation.
+
+The alarm currently provides state monitoring in CloudWatch; no email or SNS notification action is configured.
 
 ## Security Considerations
 
@@ -305,10 +402,6 @@ Invoice documents are stored in a separate private S3 bucket with:
 
 Pre-signed URLs provide temporary access to invoice documents without making the document bucket public.
 
-### CloudWatch Logging
-
-Lambda execution logs are sent to CloudWatch Logs. The configured log retention period is 14 days.
-
 ### Known Security Limitations
 
 This is a portfolio demonstration, not a production-ready financial application.
@@ -317,66 +410,153 @@ This is a portfolio demonstration, not a production-ready financial application.
 - The API Gateway routes do not currently have an authorizer configured.
 - The public website is hosted on an S3 website endpoint using HTTP.
 - The application is intended for fictional demonstration data only.
-- Production deployment would require authentication, appropriate user-level access controls, HTTPS delivery, stronger operational safeguards, and additional security testing.
 
-**CORS configuration is not a substitute for API authentication.**
+Production deployment would require authentication, appropriate user-level access controls, HTTPS delivery, stronger operational safeguards, and additional security testing.
+
+CORS configuration is not a substitute for API authentication.
 
 ## Screenshots and Evidence
 
-The following screenshots document the application's development, deployment, and testing.
+The following screenshots document the application's development, AWS deployment, testing, storage configuration, and monitoring.
 
-### Local Application Development
+### 1. Local Application Development
 
-![Invoice dashboard](docs/screenshots/01-invoice-dashboard-local.png)
+#### Invoice Dashboard
 
-![Invoice added locally](docs/screenshots/02-invoice-added-locally.png)
+![Invoice Dashboard](docs/screenshots/01-invoice-dashboard-local.png)
 
-![Invoice search and filter](docs/screenshots/03-invoice-search-and-filter.png)
+#### Invoice Added Locally
 
-![Invoice filter count](docs/screenshots/04-invoice-filter-count.png)
+![Invoice Added Locally](docs/screenshots/02-invoice-added-locally.png)
 
-![Clear invoice filters](docs/screenshots/05-clear-invoice-filters.png)
+#### Invoice Search and Filter
 
-![Invoice delete feature](docs/screenshots/06-invoice-delete-feature.png)
+![Invoice Search and Filter](docs/screenshots/03-invoice-search-and-filter.png)
 
-![Invoice edit feature](docs/screenshots/07-invoice-edit-feature.png)
+#### Invoice Filter Count
 
-![Live Server local dashboard](docs/screenshots/08-live-server-local-dashboard.png)
+![Invoice Filter Count](docs/screenshots/04-invoice-filter-count.png)
 
-### AWS Infrastructure Deployment
+#### Clear Invoice Filters
 
-![Terraform deployment](docs/screenshots/09-terraform-deployment.png)
+![Clear Invoice Filters](docs/screenshots/05-clear-invoice-filters.png)
 
-![Terraform validation and resources](docs/screenshots/10-terraform-validation-and-resources.png)
+#### Invoice Delete Feature
 
-![Lambda function](docs/screenshots/11-lambda-function.png)
+![Invoice Delete Feature](docs/screenshots/06-invoice-delete-feature.png)
 
-![API Gateway routes](docs/screenshots/12-api-gateway-routes.png)
+#### Invoice Edit Feature
 
-![DynamoDB table](docs/screenshots/13-dynamodb-table.png)
+![Invoice Edit Feature](docs/screenshots/07-invoice-edit-feature.png)
 
-![API invoice list](docs/screenshots/14-api-invoice-list.png)
+#### Live Server Local Dashboard
 
-![Lambda IAM permissions](docs/screenshots/15-lambda-iam-permissions.png)
+![Live Server Local Dashboard](docs/screenshots/08-live-server-local-dashboard.png)
 
-![CloudWatch Lambda logs](docs/screenshots/16-cloudwatch-lambda-logs.png)
+### 2. AWS Infrastructure Deployment
 
-### Hosted Application Testing
+#### Terraform Deployment
 
-![Live AWS website](docs/screenshots/17-live-aws-website.png)
+![Terraform Deployment](docs/screenshots/09-terraform-deployment.png)
 
-![Hosted invoice created](docs/screenshots/18-hosted-invoice-created.png)
+#### Terraform Validation and Resources
 
-![Hosted invoice download](docs/screenshots/19-hosted-invoice-download.png)
+![Terraform Validation and Resources](docs/screenshots/10-terraform-validation-and-resources.png)
+
+#### Lambda Function
+
+![Lambda Function](docs/screenshots/11-lambda-function.png)
+
+#### API Gateway Routes
+
+![API Gateway Routes](docs/screenshots/12-api-gateway-routes.png)
+
+#### DynamoDB Table
+
+![DynamoDB Table](docs/screenshots/13-dynamodb-table.png)
+
+#### API Invoice List
+
+![API Invoice List](docs/screenshots/14-api-invoice-list.png)
+
+#### Lambda IAM Permissions
+
+![Lambda IAM Permissions](docs/screenshots/15-lambda-iam-permissions.png)
+
+#### CloudWatch Lambda Logs
+
+![CloudWatch Lambda Logs](docs/screenshots/16-cloudwatch-lambda-logs.png)
+
+### 3. Hosted Application Testing
+
+#### Live AWS Website
+
+![Live AWS Website](docs/screenshots/17-live-aws-website.png)
+
+#### Hosted Invoice Created
+
+![Hosted Invoice Created](docs/screenshots/18-hosted-invoice-created.png)
+
+#### Hosted Invoice Download
+
+![Hosted Invoice Download](docs/screenshots/19-hosted-invoice-download.png)
+
+### 4. Amazon S3 Storage
+
+#### S3 Frontend Website Bucket
+
+![S3 Frontend Website Bucket](docs/screenshots/20-s3-frontend-website-bucket.png)
+
+#### S3 Private Invoice Documents Bucket
+
+![S3 Private Invoice Documents Bucket](docs/screenshots/21-s3-private-invoices-bucket.png)
+
+#### S3 Bucket Security Settings – Screenshot 1
+
+![S3 Bucket Security Settings 1](docs/screenshots/22-s3-bucket-security-settings1.png)
+
+#### S3 Bucket Security Settings – Screenshot 2
+
+![S3 Bucket Security Settings 2](docs/screenshots/22-s3-bucket-security-settings2.png)
+
+### 5. CloudWatch Monitoring
+
+#### Lambda Metrics Dashboard – Screenshot 1
+
+![CloudWatch Lambda Metrics 1](docs/screenshots/23-cloudwatch-lambda-metrics1.png)
+
+#### Lambda Metrics Dashboard – Screenshot 2
+
+![CloudWatch Lambda Metrics 2](docs/screenshots/23-cloudwatch-lambda-metrics2.png)
+
+#### Lambda Metrics Dashboard – Screenshot 3
+
+![CloudWatch Lambda Metrics 3](docs/screenshots/23-cloudwatch-lambda-metrics3.png)
+
+#### Lambda Error Alarm Details – Screenshot 1
+
+![CloudWatch Error Alarm Details 1](docs/screenshots/24-cloudwatch-error-alarm-details1.png)
+
+#### Lambda Error Alarm Details – Screenshot 2
+
+![CloudWatch Error Alarm Details 2](docs/screenshots/24-cloudwatch-error-alarm-details2.png)
+
+#### Lambda Alarm History
+
+![CloudWatch Alarm History](docs/screenshots/25-cloudwatch-alarm-history.png)
+
+#### Lambda Execution Logs
+
+![CloudWatch Lambda Logs](docs/screenshots/26-cloudwatch-lambda-logs.png)
 
 ## Additional Documentation
 
 Additional project documentation is available in the `docs/` directory:
 
-- [Architecture Decisions](docs/architecture-decisions.md) – Design and implementation decisions.
-- [Implementation Guide](docs/implementation-guide.md) – Project implementation details.
-- [Security and IAM](docs/security-and-iam.md) – IAM permissions and security configuration.
-- [Testing and Troubleshooting](docs/testing-and-troubleshooting.md) – Test procedures and troubleshooting notes.
+- **Architecture Decisions** – Design and implementation decisions.
+- **Implementation Guide** – Project implementation details.
+- **Security and IAM** – IAM permissions and security configuration.
+- **Testing and Troubleshooting** – Test procedures and troubleshooting notes.
 
 ## Key Learning Outcomes
 
@@ -392,9 +572,11 @@ This project provided practical experience with:
 - Provisioning AWS resources using Terraform.
 - Reviewing deployment plans and managing infrastructure changes.
 - Troubleshooting AWS service integrations.
-- Monitoring Lambda execution through CloudWatch Logs.
+- Monitoring Lambda execution through CloudWatch Logs and Metrics.
+- Creating and managing CloudWatch metric alarms using Terraform.
+- Interpreting Lambda execution metrics and alarm state transitions.
 - Testing CRUD operations and document lifecycle management.
-- Documenting architecture, deployment, security, and testing evidence.
+- Documenting architecture, deployment, security, and monitoring evidence.
 
 ## Future Improvements
 
@@ -407,21 +589,23 @@ Potential improvements for a production-oriented version include:
 - Automated deployment through GitHub Actions.
 - Infrastructure and application security scanning.
 - Enhanced monitoring, alarms, and operational dashboards.
+- SNS notifications for CloudWatch alarm state changes.
 - Audit logging and backup/recovery procedures.
 
 ## Author
 
 **Ajara Amadu**
+
 AWS Certified Solutions Architect – Associate | Cloud Trainer | Building Practical AWS and DevOps Projects
 
 - **GitHub:** [github.com/aj-sys](https://github.com/aj-sys)
-- **LinkedIn:** [Ajara Amadu](https://www.linkedin.com/in/ajara-amadu-profile/)
+- **LinkedIn:** [Ajara Amadu](https://www.linkedin.com/in/ajara-amadu-profile)
+- **Medium:** [medium.com/@ajara811](https://medium.com/@ajara811)
 
 ## Project Demonstration
 
-Watch the walkthrough of the Cloud Invoice Manager application, including its features, AWS architecture, Terraform infrastructure and CloudWatch monitoring.
+Watch the walkthrough of the Cloud Invoice Manager application, including its features, AWS architecture, Terraform infrastructure, and CloudWatch monitoring.
 
-[▶ Watch the Cloud Invoice Manager Demo](https://drive.google.com/file/d/18B0l_AN9mVVZ4AiFUNEj4GyPSIHHe6t5/view?usp=sharing)
----
+**▶ Watch the Cloud Invoice Manager Demo**
 
 *Built as a practical AWS serverless and Infrastructure-as-Code portfolio project.*

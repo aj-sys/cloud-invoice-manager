@@ -17,7 +17,7 @@
 // Replace this placeholder with the actual API Gateway
 // endpoint after the AWS infrastructure is deployed.
 
-const API_BASE_URL = "https://giq979qtbl.execute-api.us-east-1.amazonaws.com";
+const API_BASE_URL = "https://m6xmry7heb.execute-api.us-east-1.amazonaws.com";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
