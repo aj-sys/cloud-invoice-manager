@@ -406,13 +406,26 @@ def create_invoice(event):
         "createdAt": datetime.now(timezone.utc).isoformat(),
     }
 
-    get_table().put_item(Item=item)
+    try:
+        get_table().put_item(
+            Item=item,
+            ConditionExpression="attribute_not_exists(id)",
+        )
+    except ClientError as error:
+        error_code = error.response.get("Error", {}).get("Code")
+
+        if error_code == "ConditionalCheckFailedException":
+            return response(
+                409,
+                {"message": "An invoice with this ID already exists."},
+            )
+
+        raise
 
     return response(201, {
         "message": "Invoice created successfully.",
         "invoice": item,
     })
-
 
 def get_download_url(invoice_id):
     invoice = get_invoice(invoice_id)
@@ -458,6 +471,7 @@ def get_single_invoice(invoice_id):
     return response(200, {"invoice": invoice})
 
 
+
 def update_invoice(invoice_id, event):
     data = parse_body(event)
     fields = validate_invoice_fields(
@@ -491,13 +505,28 @@ def update_invoice(invoice_id, event):
         names[name_token] = field
         values[value_token] = value
 
-    result = get_table().update_item(
-        Key={"id": invoice_id},
-        UpdateExpression="SET " + ", ".join(expression_parts),
-        ExpressionAttributeNames=names,
-        ExpressionAttributeValues=values,
-        ReturnValues="ALL_NEW",
-    )
+    try:
+        result = get_table().update_item(
+            Key={"id": invoice_id},
+            UpdateExpression="SET " + ", ".join(expression_parts),
+            ExpressionAttributeNames=names,
+            ExpressionAttributeValues=values,
+            ConditionExpression="attribute_exists(id)",
+            ReturnValues="ALL_NEW",
+        )
+
+    except ClientError as error:
+        error_code = error.response.get(
+            "Error", {}
+        ).get("Code")
+
+        if error_code == "ConditionalCheckFailedException":
+            return response(
+                404,
+                {"message": "Invoice not found."}
+            )
+
+        raise
 
     return response(200, {
         "message": "Invoice updated successfully.",
@@ -608,4 +637,5 @@ def lambda_handler(event, context):
 
 
 # AWS Lambda entry point
+
 handler = lambda_handler
