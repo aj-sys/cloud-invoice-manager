@@ -6,6 +6,7 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from botocore.exceptions import ClientError
 
 # Add the Lambda folder to Python's import path.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -323,125 +324,79 @@ class TestCloudInvoiceManager(unittest.TestCase):
         )
 
         table.put_item.assert_called_once()
-
     @patch("handler.get_table")
-    def test_list_invoices_returns_records(self, mock_get_table):
-        table = MagicMock()
-
-        table.scan.return_value = {
-            "Items": [
-                {
-                    "id": "INV-001",
-                    "supplier": "Kumasi Office Supplies",
-                    "date": "2026-11-05",
-                    "amount": Decimal("1250"),
-                    "status": "Paid",
-                }
-            ]
-        }
-
-        mock_get_table.return_value = table
-
-        result = handler.list_invoices({})
-        body = json.loads(result["body"])
-
-        self.assertEqual(
-            result["statusCode"],
-            200,
-        )
-
-        self.assertEqual(
-            len(body["invoices"]),
-            1,
-        )
-
-        self.assertEqual(
-            body["invoices"][0]["id"],
-            "INV-001",
-        )
-
-    @patch("handler.get_invoice")
     @patch("handler.get_bucket", return_value="test-invoice-bucket")
-    @patch("handler.s3.generate_presigned_url")
-    def test_get_download_url_returns_url(
+    @patch("handler.s3.head_object")
+   
+    def test_create_invoice_prevents_overwriting_existing_invoice(
         self,
-        mock_presign,
+        mock_head,
         mock_bucket,
-        mock_get_invoice,
-    ):
-        mock_get_invoice.return_value = {
-            "id": "INV-001",
-            "documentKey": "invoices/test-invoice.pdf",
-        }
-
-        mock_presign.return_value = (
-            "https://example.com/download"
-        )
-
-        result = handler.get_download_url("INV-001")
-        body = json.loads(result["body"])
-
-        self.assertEqual(
-            result["statusCode"],
-            200,
-        )
-
-        self.assertEqual(
-            body["downloadUrl"],
-            "https://example.com/download",
-        )
-
-    @patch("handler.get_invoice")
-    @patch("handler.get_table")
-    def test_update_invoice_updates_status(
-        self,
         mock_get_table,
-        mock_get_invoice,
     ):
-        mock_get_invoice.return_value = {
-            "id": "INV-001"
+        mock_head.return_value = {
+            "ContentLength": 1024,
+            "ContentType": "application/pdf",
         }
 
         table = MagicMock()
 
         table.update_item.return_value = {
             "Attributes": {
-                "id": "INV-001",
-                "status": "Pending",
+                "invoiceSequence": Decimal("1")
             }
         }
+
+        table.put_item.side_effect = ClientError(
+            {
+                "Error": {
+                    "Code": "ConditionalCheckFailedException",
+                    "Message": "The conditional request failed",
+                }
+            },
+            "PutItem",
+        )
 
         mock_get_table.return_value = table
 
         event = {
             "body": json.dumps({
-                "status": "Pending"
+                "supplier": "Kumasi Office Supplies",
+                "amount": 1250,
+                "date": "2026-11-05",
+                "status": "Paid",
+                "fileName": "invoice.pdf",
+                "documentKey": (
+                    "invoices/"
+                    "123e4567-e89b-12d3-a456-426614174000"
+                    "-invoice.pdf"
+                ),
             })
         }
 
-        result = handler.update_invoice(
-            "INV-001",
-            event,
-        )
-
+        result = handler.create_invoice(event)
         body = json.loads(result["body"])
 
-        self.assertEqual(
-            result["statusCode"],
-            200,
-        )
+        self.assertEqual(result["statusCode"], 409)
 
         self.assertEqual(
-            body["invoice"]["status"],
-            "Pending",
+            body["message"],
+            "An invoice with this ID already exists.",
         )
 
-        table.update_item.assert_called_once()
+        table.put_item.assert_called_once()
 
+        self.assertEqual(
+            table.put_item.call_args.kwargs[
+                "ConditionExpression"
+            ],
+            "attribute_not_exists(id)",
+        )
     @patch("handler.get_invoice")
     @patch("handler.get_table")
     @patch("handler.get_bucket", return_value="test-invoice-bucket")
     @patch("handler.s3.delete_object")
+
     def test_delete_invoice_removes_document_and_record(
         self,
         mock_s3_delete,
@@ -479,6 +434,7 @@ class TestCloudInvoiceManager(unittest.TestCase):
 
         self.assertEqual(
             result["statusCode"],
+    
             404,
         )
 

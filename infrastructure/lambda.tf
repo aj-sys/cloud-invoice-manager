@@ -26,7 +26,7 @@ resource "aws_lambda_function" "invoice_api" {
   timeout     = 30
   memory_size = 256
 
-  # Limit simultaneous executions to control usage
+
 
 
   environment {

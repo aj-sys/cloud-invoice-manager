@@ -35,15 +35,21 @@ The project demonstrates how multiple AWS services can work together to deliver 
 
 ![Cloud Invoice Manager Architecture](architecture/cloud-invoice-architecture.png)
 
+
 ### How It Works
 
 1. A user interacts with the web application hosted in an Amazon S3 static website bucket.
 2. The frontend sends HTTP requests to Amazon API Gateway.
 3. API Gateway invokes the AWS Lambda function.
 4. Lambda processes requests and interacts with DynamoDB to manage invoice metadata.
-5. Invoice documents are stored in a separate private S3 bucket.
-6. Lambda generates pre-signed S3 URLs for temporary document uploads and downloads.
-7. Amazon CloudWatch collects Lambda execution logs for monitoring and troubleshooting.
+5. For document uploads, Lambda generates a pre-signed S3 URL and returns it to the frontend.
+6. The frontend uses the pre-signed URL to upload the document directly to the separate private S3 bucket.
+7. The frontend submits the invoice details and document information to the backend, where Lambda stores the invoice metadata in DynamoDB.
+8. For document downloads, Lambda generates temporary pre-signed URLs that allow the frontend to retrieve documents from S3.
+9. Amazon CloudWatch collects Lambda execution logs for monitoring and troubleshooting.
+
+Terraform is used to provision and manage the AWS infrastructure.
+
 
 ### AWS Services Used
 
@@ -227,11 +233,21 @@ The application was tested locally and against the deployed AWS environment.
 
 ### Automated Tests
 
-The backend test suite contains 23 tests.
+The backend test suite currently contains **21 automated unit tests**, covering invoice operations, input validation, error handling, and application logic.
+
+The tests include:
+
+- Invoice creation and retrieval.
+- Prevention of accidental invoice overwrites using DynamoDB conditional writes.
+- Invoice updates, including handling invoices that no longer exist.
+- Invoice deletion.
+- Document upload validation and pre-signed URL generation.
+- Invalid input and error handling.
+- JSON serialization and API response handling.
 
 Run the tests from the project root:
 
-```bash
+
 python -m unittest discover -s tests -v
 ```
 
@@ -248,6 +264,7 @@ JavaScript frontend syntax:
 ```bash
 node --check frontend/app.js
 ```
+
 
 ### Live AWS Testing
 
@@ -297,7 +314,7 @@ Lambda execution logs are sent to CloudWatch Logs. The configured log retention 
 This is a portfolio demonstration, not a production-ready financial application.
 
 - The API currently has no user authentication or authorisation.
-- API Gateway routes use `AuthorizationType NONE`.
+- The API Gateway routes do not currently have an authorizer configured.
 - The public website is hosted on an S3 website endpoint using HTTP.
 - The application is intended for fictional demonstration data only.
 - Production deployment would require authentication, appropriate user-level access controls, HTTPS delivery, stronger operational safeguards, and additional security testing.
